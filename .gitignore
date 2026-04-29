@@ -1,0 +1,10 @@
+.env
+.env.*
+nohup.out
+*.log
+libaio.so*
+*.so
+.venv/
+venv/
+__pycache__/
+*.pyc

@@ -1,0 +1,15 @@
+[project]
+name = "fpa-api"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi[standard]>=0.135.1",
+    "mysql-connector-python>=9.6.0",
+    "oracledb>=3.4.2",
+    "pymssql>=2.3.13",
+    "pyodbc>=5.3.0",
+    "python-dotenv>=1.2.2",
+    "sqlalchemy[asyncio]>=2.0.25",
+]
