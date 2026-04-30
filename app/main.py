@@ -26,6 +26,10 @@ app.include_router(alltech_apiv2)
 app.include_router(db_frota)
 
 
+@app.get("/status")
+async def status():
+    return {"Status": "API Ativa"}
+
 @app.get("/health/db")
 async def health_db(db: Session = Depends(get_db)):
     def _run():

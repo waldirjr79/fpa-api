@@ -5,7 +5,12 @@ from sqlalchemy import text
 
 from app.db.session import get_db
 from app.schemas.sql_runner import  SQLRunResponse
-from app.schemas.sql_scrits import sql_dre_resultado, sql_plano_contas
+from app.schemas.sql_scrits import (
+    sql_dre_resultado, 
+    sql_plano_contas,
+    sql_balanco_cts,
+    sql_balanco_passivo
+)
 
 router = APIRouter(prefix="/v1/sql", tags=["DRE"])
 
@@ -39,3 +44,31 @@ async def dados_dre(payload: dict, db: Session = Depends(get_db)):
     return SQLRunResponse(rowcount=len(rows), rows=rows)
 
 
+@router.post("/bl_cts", response_model=SQLRunResponse)
+async def dados_dre(payload: dict, db: Session = Depends(get_db)):
+    def _run_sync():
+        
+        if payload.get('tipo') == 'DRE':
+            sql = sql_balanco_cts(
+                pool=payload.get('pool', {}),
+                plano=payload.get('plano', {}),
+                empresa=payload.get('empresa', {}),
+                exercicio=payload.get('exercicio', {}),
+                dt_ini=payload.get('periodo', {}).get('dt_ini', {}),
+                dt_fim=payload.get('periodo', {}).get('dt_fim', {})
+            )
+        elif payload.get('tipo') == "CTA":
+            sql = sql_plano_contas(plano=payload.get('plano', {}))
+        
+        stmt = text(sql)
+        #params = dict(payload['params'])
+        res = db.execute(stmt)
+        rows = [dict(r) for r in res.mappings().all()]
+        return rows
+    
+    try:
+        rows = await anyio.to_thread.run_sync(_run_sync)
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=f"Falha ao executar SQL: {type(e).__name__}") from e
+
+    return SQLRunResponse(rowcount=len(rows), rows=rows)
