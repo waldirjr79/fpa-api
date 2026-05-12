@@ -1,28 +1,88 @@
-import anyio
+import logging
+
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 from sqlalchemy import text
+from sqlalchemy.exc import SQLAlchemyError
 
 from app.db.session import get_db_my
-from app.schemas.sql_runner import  SQLRunResponse
-from app.schemas.sql_scrits import sql_db_frota_get_veiculos
+from app.schemas.sql_runner import SQLRunResponse
+from app.schemas.sql_scrits import (
+    sql_db_frota_get_veiculos,
+    sql_db_frota_get_telemetria_veiculo,
+)
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/v1/sql", tags=["FROTA DB"])
 
+
 @router.post("/veiculos_db", response_model=SQLRunResponse)
-async def dados_dre(payload: dict, db: Session = Depends(get_db_my)):
-    def _run_sync():
-        
-        sql = sql_db_frota_get_veiculos(payload['veiculo'], campo=payload['campo'])
-        
+def get_veiculos_db(payload: dict, db: Session = Depends(get_db_my)):
+    try:
+        sql = sql_db_frota_get_veiculos(
+            payload["veiculo"],
+            campo=payload["campo"]
+        )
+
         stmt = text(sql)
         res = db.execute(stmt)
         rows = [dict(r) for r in res.mappings().all()]
-        return rows
-    
-    try:
-        rows = await anyio.to_thread.run_sync(_run_sync)
-    except Exception as e:
-        raise HTTPException(status_code=400, detail=f"Falha ao executar SQL: {type(e).__name__}") from e
 
-    return SQLRunResponse(rowcount=len(rows), rows=rows)
+        return SQLRunResponse(rowcount=len(rows), rows=rows)
+
+    except KeyError as e:
+        raise HTTPException(
+            status_code=422,
+            detail=f"Campo obrigatório ausente no payload: {str(e)}"
+        ) from e
+
+    except SQLAlchemyError as e:
+        logger.exception("Erro SQL no endpoint /veiculos_db")
+        raise HTTPException(
+            status_code=500,
+            detail=f"Falha ao executar SQL: {type(e).__name__} - {str(e)}"
+        ) from e
+
+    except Exception as e:
+        logger.exception("Erro inesperado no endpoint /veiculos_db")
+        raise HTTPException(
+            status_code=500,
+            detail=f"Erro inesperado: {type(e).__name__} - {str(e)}"
+        ) from e
+
+
+@router.post("/veiculo_telemetria", response_model=SQLRunResponse)
+def get_veiculo_telemetria(payload: dict, db: Session = Depends(get_db_my)):
+    try:
+        sql = sql_db_frota_get_telemetria_veiculo(
+            payload["id_veiculo"],
+            payload["mes"],
+            payload["ano"]
+        )
+
+        stmt = text(sql)
+        res = db.execute(stmt)
+        rows = [dict(r) for r in res.mappings().all()]
+
+        return SQLRunResponse(rowcount=len(rows), rows=rows)
+
+    except KeyError as e:
+        raise HTTPException(
+            status_code=422,
+            detail=f"Campo obrigatório ausente no payload: {str(e)}"
+        ) from e
+
+    except SQLAlchemyError as e:
+        logger.exception("Erro SQL no endpoint /veiculo_telemetria")
+        raise HTTPException(
+            status_code=500,
+            detail=f"Falha ao executar SQL: {type(e).__name__} - {str(e)}"
+        ) from e
+
+    except Exception as e:
+        logger.exception("Erro inesperado no endpoint /veiculo_telemetria")
+        raise HTTPException(
+            status_code=500,
+            detail=f"Erro inesperado: {type(e).__name__} - {str(e)}"
+        ) from e

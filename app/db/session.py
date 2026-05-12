@@ -70,7 +70,12 @@ DB_PASS_MY_CLOUD = os.getenv("DB_PASS_MY_CLOUD")
 DB_HOST_MY_CLOUD = os.getenv("DB_HOST_MY_CLOUD")
         
 engine_my = create_engine(
-     f"mysql+mysqlconnector://{DB_USER_MY_CLOUD}:{quote_plus(DB_PASS_MY_CLOUD)}@{DB_HOST_MY_CLOUD}:3306/dbfincontabil"
+     f"mysql+mysqlconnector://{DB_USER_MY_CLOUD}:{quote_plus(DB_PASS_MY_CLOUD)}@{DB_HOST_MY_CLOUD}:3306/dbfincontabil",
+     pool_pre_ping=True,
+     pool_recycle=1200,
+     pool_size=5,
+     max_overflow=10,
+     pool_timeout=30
 )
 
 SessionLocaoMYCLOUD = sessionmaker(bind=engine_my, autocommit=False, autoflush=False)

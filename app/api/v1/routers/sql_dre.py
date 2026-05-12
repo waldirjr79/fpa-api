@@ -8,8 +8,7 @@ from app.schemas.sql_runner import  SQLRunResponse
 from app.schemas.sql_scrits import (
     sql_dre_resultado, 
     sql_plano_contas,
-    sql_balanco_cts,
-    sql_balanco_passivo
+    sql_balanco_cts
 )
 
 router = APIRouter(prefix="/v1/sql", tags=["DRE"])

@@ -120,236 +120,349 @@ def sql_balanco_cts(empresa: str, exercicio: int, dt_ini: str, dt_fim: str, grup
     ###funcao monta o sql para analise das contas do ativo do balanco
     #
     #empresa = empresa #"6, 7"
-    #grupos = grupos #'R'
+    #grupos = grupos #'A, P'
     #exercicio = exercicio
     #dt_ini = dt_ini #'2025-12-1'
     #dt_fim = dt_fim #'2025-12-31'
     # o filtro 99 e para que seja filtrado toda as empresa
     # ou colocar o cod da empresa ou a combinação de empresa 
 
-
     if empresa != str(99) and pool != 1:
-        filtro = f"AND I.CD_EMPRESA IN ({empresa})"
+        filtro1 = f"{empresa}  AS P_CD_EMPRESA,"
+        filtro2 = f"AND I.CD_EMPRESA = P.P_CD_EMPRESA"
+        filtro3 = f"AND P.P_CD_EMPRESA = S.CD_EMPRESA"
     else:
-        filtro = ""
+        filtro1 = ""
+        filtro2 = ""
+        filtro3 = ""
 
     sql = f"""
-        WITH
-        PARAMS AS (
-            SELECT
-                {pool}   AS P_CD_POOL,
-                {empresa}   AS P_CD_EMPRESA,
-                {plano}   AS P_NR_PLANO,
-                {exercicio} AS P_NR_EXERCICIO,
-                1   AS P_CD_SALDO,
-                DATE '{dt_ini}' AS P_DT_INI,
-                DATE '{dt_fim}' AS P_DT_FIM_EXCL,      
-                DATE '2024-12-31' AS P_DT_SALDO_REF,    
-                '{grupos}' AS P_GRUPOS 
-            FROM dual
-        ),
-
-
-        MOV_SEM AS (
-            SELECT
-                I.NR_PLANO,
-                I.NR_SEQCTA,
-                I.CD_EMPRESA,
-                I.CD_CCUSTO,
-                SUM(CASE WHEN I.TP_SINAL = 'D' THEN I.VL_LANCAMENTO ELSE 0 END) AS DEBITO,
-                SUM(CASE WHEN I.TP_SINAL = 'C' THEN I.VL_LANCAMENTO ELSE 0 END) AS CREDITO
-            FROM UBANDVEST.CTP_LCTOC C
-            JOIN UBANDVEST.CTP_LCTOI I
-            ON I.CD_POOL       = C.CD_POOL
-            AND I.NR_EXERCICIO  = C.NR_EXERCICIO
-            AND I.NR_LANCAMENTO = C.NR_LANCAMENTO
-            JOIN PARAMS P
-            ON P.P_CD_POOL      = C.CD_POOL
-            AND P.P_NR_EXERCICIO = C.NR_EXERCICIO
-            WHERE C.CD_SALDO = (SELECT P_CD_SALDO FROM PARAMS)
-            AND C.TP_ORIGEM <> 2                     
-            AND C.TP_SITUACAO = 4                
-            AND C.DT_LANCAMENTO >= (SELECT P_DT_INI FROM PARAMS)
-            AND C.DT_LANCAMENTO <=  (SELECT P_DT_FIM_EXCL FROM PARAMS)
-            {filtro}
-            AND I.NR_PLANO   = (SELECT P_NR_PLANO FROM PARAMS)
-            GROUP BY
-                I.NR_PLANO, I.NR_SEQCTA, I.CD_EMPRESA, I.CD_CCUSTO
-        ),
-
-
-        SALDO_INICIAL AS (
-            SELECT
-                S.NR_PLANO,
-                S.NR_SEQCTA,
-                S.CD_EMPRESA,
-                S.CD_CCUSTO,
-                SUM(CASE WHEN S.TP_SINAL = 'D' THEN S.VL_SALDO ELSE -S.VL_SALDO END) AS SALDO_INICIAL
-            FROM UBANDVEST.CTP_CTASALDO S
-            JOIN PARAMS P
-            ON P.P_CD_POOL      = S.CD_POOL
-            AND P.P_CD_EMPRESA   = S.CD_EMPRESA
-            AND P.P_NR_EXERCICIO = S.NR_EXERCICIO
-            AND P.P_NR_PLANO     = S.NR_PLANO
-            WHERE S.CD_SALDO  = (SELECT P_CD_SALDO FROM PARAMS)
-            AND S.DT_SALDO  = (SELECT P_DT_SALDO_REF FROM PARAMS)
-            GROUP BY
-                S.NR_PLANO, S.NR_SEQCTA, S.CD_EMPRESA, S.CD_CCUSTO
-        ),
-
-
-        KEYS AS (
-            SELECT NR_PLANO, NR_SEQCTA, CD_EMPRESA, CD_CCUSTO FROM MOV_SEM
-            UNION
-            SELECT NR_PLANO, NR_SEQCTA, CD_EMPRESA, CD_CCUSTO FROM SALDO_INICIAL
-        )
-
-        SELECT
-            T.CD_CONTA    AS CONTA,
-            T.NR_REDUZIDO AS REDUZIDO,
-            T.DS_CONTA    AS DESCRICAO,
-            K.CD_EMPRESA  AS EMPRESA,
-            K.CD_CCUSTO   AS C_CUSTO,
-            NVL(S.SALDO_INICIAL,0) AS SALDO_INICIAL,
-            NVL(M.DEBITO,0)        AS DEBITO,
-            NVL(M.CREDITO,0)       AS CREDITO,
-            NVL(S.SALDO_INICIAL,0) + NVL(M.DEBITO,0) - NVL(M.CREDITO,0) AS SALDO_FINAL
-        FROM KEYS K
-        LEFT JOIN SALDO_INICIAL S
-        ON S.NR_PLANO   = K.NR_PLANO
-        AND S.NR_SEQCTA  = K.NR_SEQCTA
-        AND S.CD_EMPRESA = K.CD_EMPRESA
-        AND S.CD_CCUSTO  = K.CD_CCUSTO
-        LEFT JOIN MOV_SEM M
-        ON M.NR_PLANO   = K.NR_PLANO
-        AND M.NR_SEQCTA  = K.NR_SEQCTA
-        AND M.CD_EMPRESA = K.CD_EMPRESA
-        AND M.CD_CCUSTO  = K.CD_CCUSTO
-        JOIN UBANDVEST.CTP_PLANCTA T
-        ON T.NR_PLANO  = K.NR_PLANO
-        AND T.NR_SEQCTA = K.NR_SEQCTA
-        AND T.TP_GRUPO IN ('A', 'P')
-        ORDER BY
-            T.CD_CONTA, T.NR_REDUZIDO, K.CD_EMPRESA, K.CD_CCUSTO
-        """
-    return sql
-
-def sql_balanco_passivo(empresa: str, exercicio: int, dt_ini: str, dt_fim: str, grupos: str = 'R', pool: int = 7, plano: int = 7):
-    ###funcao monta o sql para analise das contas do passivo 
-    #
-    #empresa = empresa #"6, 7"
-    #grupos = grupos #'R'
-    #exercicio = exercicio
-    #dt_ini = dt_ini #'2025-12-1'
-    #dt_fim = dt_fim #'2025-12-31'
-    # o filtro 99 e para que seja filtrado toda as empresa
-    # ou colocar o cod da empresa ou a combinação de empresa 
-
-
-    if empresa != str(99) and pool != 1:
-        filtro = f"AND I.CD_EMPRESA IN ({empresa})"
-    else:
-        filtro = ""
-
+    WITH PARAMS AS (
+    SELECT
+        {pool}      AS P_CD_POOL,
+        {filtro1}
+        {plano}     AS P_NR_PLANO,
+        {exercicio} AS P_NR_EXERCICIO,
+        1    AS P_CD_SALDO,
+        DATE '{dt_ini}' AS P_DT_INI,
+        DATE '{dt_fim}' AS P_DT_FIM_EXCL,      
+        DATE '2024-12-31' AS P_DT_SALDO_REF
+    FROM dual
+),
+MOV_SEM AS (
+    SELECT
+        I.NR_PLANO, I.NR_SEQCTA, I.CD_EMPRESA, I.CD_CCUSTO,
+        SUM(CASE WHEN I.TP_SINAL = 'D' THEN I.VL_LANCAMENTO ELSE 0 END) AS DEBITO,
+        SUM(CASE WHEN I.TP_SINAL = 'C' THEN I.VL_LANCAMENTO ELSE 0 END) AS CREDITO
+    FROM UBANDVEST.CTP_LCTOC C
+    JOIN UBANDVEST.CTP_LCTOI I ON I.CD_POOL = C.CD_POOL AND I.NR_EXERCICIO = C.NR_EXERCICIO AND I.NR_LANCAMENTO = C.NR_LANCAMENTO
+    JOIN PARAMS P ON P.P_CD_POOL = C.CD_POOL 
+                 AND P.P_NR_EXERCICIO = C.NR_EXERCICIO
+                 {filtro2}
+                 AND I.NR_PLANO = P.P_NR_PLANO
+    WHERE C.CD_SALDO = (SELECT P_CD_SALDO FROM PARAMS)
+      AND C.TP_ORIGEM <> 2                     
+      AND C.TP_SITUACAO = 4                
+      AND C.DT_LANCAMENTO BETWEEN (SELECT P_DT_INI FROM PARAMS) AND (SELECT P_DT_FIM_EXCL FROM PARAMS)
+    GROUP BY I.NR_PLANO, I.NR_SEQCTA, I.CD_EMPRESA, I.CD_CCUSTO
+),
+SALDO_INICIAL AS (
+    SELECT
+        S.NR_PLANO, S.NR_SEQCTA, S.CD_EMPRESA, S.CD_CCUSTO,
+        SUM(CASE WHEN S.TP_SINAL = 'D' THEN S.VL_SALDO ELSE -S.VL_SALDO END) AS SALDO_INICIAL
+    FROM UBANDVEST.CTP_CTASALDO S
+    JOIN PARAMS P ON P.P_CD_POOL = S.CD_POOL 
+                 {filtro3} 
+                 AND P.P_NR_EXERCICIO = S.NR_EXERCICIO 
+                 AND P.P_NR_PLANO = S.NR_PLANO
+    WHERE S.CD_SALDO = P.P_CD_SALDO
+      AND S.DT_SALDO = P.P_DT_SALDO_REF
+    GROUP BY S.NR_PLANO, S.NR_SEQCTA, S.CD_EMPRESA, S.CD_CCUSTO
+),
+KEYS AS (
+    SELECT NR_PLANO, NR_SEQCTA, CD_EMPRESA, CD_CCUSTO FROM MOV_SEM
+    UNION
+    SELECT NR_PLANO, NR_SEQCTA, CD_EMPRESA, CD_CCUSTO FROM SALDO_INICIAL
+)
+SELECT
+    T.CD_CONTA, T.NR_REDUZIDO, T.DS_CONTA, K.CD_EMPRESA, K.CD_CCUSTO,
+    NVL(S.SALDO_INICIAL, 0) AS SALDO_INICIAL,
+    NVL(M.DEBITO, 0) AS DEBITO,
+    NVL(M.CREDITO, 0) AS CREDITO,
+    (NVL(S.SALDO_INICIAL, 0) + NVL(M.DEBITO, 0) - NVL(M.CREDITO, 0)) AS SALDO_FINAL
+FROM KEYS K
+LEFT JOIN SALDO_INICIAL S ON S.NR_PLANO = K.NR_PLANO AND S.NR_SEQCTA = K.NR_SEQCTA AND S.CD_EMPRESA = K.CD_EMPRESA AND S.CD_CCUSTO = K.CD_CCUSTO
+LEFT JOIN MOV_SEM M ON M.NR_PLANO = K.NR_PLANO AND M.NR_SEQCTA = K.NR_SEQCTA AND M.CD_EMPRESA = K.CD_EMPRESA AND M.CD_CCUSTO = K.CD_CCUSTO
+JOIN UBANDVEST.CTP_PLANCTA T ON T.NR_PLANO = K.NR_PLANO AND T.NR_SEQCTA = K.NR_SEQCTA
+WHERE T.TP_GRUPO IN ('A', 'P')
+ORDER BY T.CD_CONTA, K.CD_EMPRESA
+"""
     sql = f"""
-        WITH
-        PARAMS AS (
-            SELECT
-                {pool}   AS P_CD_POOL,
-                {empresa}   AS P_CD_EMPRESA,
-                {plano}   AS P_NR_PLANO,
-                {exercicio} AS P_NR_EXERCICIO,
-                1   AS P_CD_SALDO,
-                DATE '{dt_ini}' AS P_DT_INI,
-                DATE '{dt_fim}' AS P_DT_FIM_EXCL,      
-                DATE '2024-12-31' AS P_DT_SALDO_REF,    
-                '{grupos}' AS P_GRUPOS 
-            FROM dual
-        ),
+WITH PARAMS AS (
+    SELECT
+        {pool}      AS P_CD_POOL,
+        {filtro1}
+        {plano}     AS P_NR_PLANO,
+        {exercicio} AS P_NR_EXERCICIO,
+        1           AS P_CD_SALDO,
+        DATE '{dt_ini}'     AS P_DT_INI,
+        DATE '{dt_fim}' + 1 AS P_DT_FIM_EXCL,
+        DATE '2024-12-31'   AS P_DT_SALDO_REF
+    FROM dual
+),
 
+PLANO AS (
+    SELECT
+        T.NR_PLANO,
+        T.NR_SEQCTA,
+        TO_CHAR(T.CD_CONTA) AS CD_CONTA,
+        T.NR_REDUZIDO,
+        T.DS_CONTA,
+        T.TP_GRUPO,
+        T.TP_NATSALDO,
+        LENGTH(TO_CHAR(T.CD_CONTA)) AS NIVEL
+    FROM UBANDVEST.VR_CTP_PLANCTA T
+    JOIN PARAMS P
+      ON P.P_NR_PLANO = T.NR_PLANO
+    WHERE T.TP_GRUPO IN ('A', 'P')
+),
 
-        MOV_SEM AS (
-            SELECT
-                I.NR_PLANO,
-                I.NR_SEQCTA,
-                I.CD_EMPRESA,
-                I.CD_CCUSTO,
-                SUM(CASE WHEN I.TP_SINAL = 'D' THEN I.VL_LANCAMENTO ELSE 0 END) AS DEBITO,
-                SUM(CASE WHEN I.TP_SINAL = 'C' THEN I.VL_LANCAMENTO ELSE 0 END) AS CREDITO
-            FROM UBANDVEST.CTP_LCTOC C
-            JOIN UBANDVEST.CTP_LCTOI I
-            ON I.CD_POOL       = C.CD_POOL
-            AND I.NR_EXERCICIO  = C.NR_EXERCICIO
-            AND I.NR_LANCAMENTO = C.NR_LANCAMENTO
-            JOIN PARAMS P
-            ON P.P_CD_POOL      = C.CD_POOL
-            AND P.P_NR_EXERCICIO = C.NR_EXERCICIO
-            WHERE C.CD_SALDO = (SELECT P_CD_SALDO FROM PARAMS)
-            AND C.TP_ORIGEM <> 2                     
-            AND C.TP_SITUACAO = 4                
-            AND C.DT_LANCAMENTO >= (SELECT P_DT_INI FROM PARAMS)
-            AND C.DT_LANCAMENTO <=  (SELECT P_DT_FIM_EXCL FROM PARAMS)
-            {filtro}
-            AND I.NR_PLANO   = (SELECT P_NR_PLANO FROM PARAMS)
-            GROUP BY
-                I.NR_PLANO, I.NR_SEQCTA, I.CD_EMPRESA, I.CD_CCUSTO
-        ),
+MOV_CC AS (
+    SELECT
+        I.NR_PLANO,
+        I.NR_SEQCTA,
+        I.CD_EMPRESA,
+        NVL(I.CD_CCUSTO, 0) AS CD_CCUSTO,
 
+        SUM(CASE WHEN I.TP_SINAL = 'D' THEN I.VL_LANCAMENTO ELSE 0 END) AS DEBITO,
+        SUM(CASE WHEN I.TP_SINAL = 'C' THEN I.VL_LANCAMENTO ELSE 0 END) AS CREDITO
 
-        SALDO_INICIAL AS (
-            SELECT
-                S.NR_PLANO,
-                S.NR_SEQCTA,
-                S.CD_EMPRESA,
-                S.CD_CCUSTO,
-                SUM(CASE WHEN S.TP_SINAL = 'D' THEN S.VL_SALDO ELSE -S.VL_SALDO END) AS SALDO_INICIAL
-            FROM UBANDVEST.CTP_CTASALDO S
-            JOIN PARAMS P
-            ON P.P_CD_POOL      = S.CD_POOL
-            AND P.P_CD_EMPRESA   = S.CD_EMPRESA
-            AND P.P_NR_EXERCICIO = S.NR_EXERCICIO
-            AND P.P_NR_PLANO     = S.NR_PLANO
-            WHERE S.CD_SALDO  = (SELECT P_CD_SALDO FROM PARAMS)
-            AND S.DT_SALDO  = (SELECT P_DT_SALDO_REF FROM PARAMS)
-            GROUP BY
-                S.NR_PLANO, S.NR_SEQCTA, S.CD_EMPRESA, S.CD_CCUSTO
-        ),
+    FROM UBANDVEST.CTP_LCTOC C
 
+    JOIN UBANDVEST.CTP_LCTOI I
+      ON I.CD_POOL       = C.CD_POOL
+     AND I.NR_EXERCICIO  = C.NR_EXERCICIO
+     AND I.NR_LANCAMENTO = C.NR_LANCAMENTO
 
-        KEYS AS (
-            SELECT NR_PLANO, NR_SEQCTA, CD_EMPRESA, CD_CCUSTO FROM MOV_SEM
-            UNION
-            SELECT NR_PLANO, NR_SEQCTA, CD_EMPRESA, CD_CCUSTO FROM SALDO_INICIAL
-        )
+    JOIN PARAMS P
+      ON P.P_CD_POOL      = C.CD_POOL
+     AND P.P_NR_EXERCICIO = C.NR_EXERCICIO
+     AND I.NR_PLANO       = P.P_NR_PLANO
+     {filtro2}
 
-        SELECT
-            T.CD_CONTA    AS CONTA,
-            T.NR_REDUZIDO AS REDUZIDO,
-            T.DS_CONTA    AS DESCRICAO,
-            K.CD_EMPRESA  AS EMPRESA,
-            K.CD_CCUSTO   AS C_CUSTO,
-            NVL(S.SALDO_INICIAL,0) AS SALDO_INICIAL,
-            NVL(M.DEBITO,0)        AS DEBITO,
-            NVL(M.CREDITO,0)       AS CREDITO,
-            NVL(S.SALDO_INICIAL,0) + NVL(M.DEBITO,0) - NVL(M.CREDITO,0) AS SALDO_FINAL
-        FROM KEYS K
-        LEFT JOIN SALDO_INICIAL S
-        ON S.NR_PLANO   = K.NR_PLANO
-        AND S.NR_SEQCTA  = K.NR_SEQCTA
-        AND S.CD_EMPRESA = K.CD_EMPRESA
-        AND S.CD_CCUSTO  = K.CD_CCUSTO
-        LEFT JOIN MOV_SEM M
-        ON M.NR_PLANO   = K.NR_PLANO
-        AND M.NR_SEQCTA  = K.NR_SEQCTA
-        AND M.CD_EMPRESA = K.CD_EMPRESA
-        AND M.CD_CCUSTO  = K.CD_CCUSTO
-        JOIN UBANDVEST.CTP_PLANCTA T
-        ON T.NR_PLANO  = K.NR_PLANO
-        AND T.NR_SEQCTA = K.NR_SEQCTA
-        AND T.TP_GRUPO = 'P'
-        ORDER BY
-            T.CD_CONTA, T.NR_REDUZIDO, K.CD_EMPRESA, K.CD_CCUSTO
-        """
+    JOIN PLANO PL
+      ON PL.NR_PLANO  = I.NR_PLANO
+     AND PL.NR_SEQCTA = I.NR_SEQCTA
+
+    WHERE C.CD_SALDO = P.P_CD_SALDO
+      AND C.TP_ORIGEM <> 2
+      AND C.TP_SITUACAO = 4
+      AND C.DT_LANCAMENTO >= P.P_DT_INI
+      AND C.DT_LANCAMENTO <  P.P_DT_FIM_EXCL
+
+    GROUP BY
+        I.NR_PLANO,
+        I.NR_SEQCTA,
+        I.CD_EMPRESA,
+        NVL(I.CD_CCUSTO, 0)
+),
+
+SALDO_CC AS (
+    SELECT
+        S.NR_PLANO,
+        S.NR_SEQCTA,
+        S.CD_EMPRESA,
+        NVL(S.CD_CCUSTO, 0) AS CD_CCUSTO,
+
+        SUM(
+            CASE
+                WHEN S.TP_SINAL = 'D' THEN S.VL_SALDO
+                ELSE -S.VL_SALDO
+            END
+        ) AS SALDO_INICIAL
+
+    FROM UBANDVEST.CTP_CTASALDO S
+
+    JOIN PARAMS P
+      ON P.P_CD_POOL      = S.CD_POOL
+     AND P.P_NR_EXERCICIO = S.NR_EXERCICIO
+     AND P.P_NR_PLANO     = S.NR_PLANO
+     {filtro3}
+
+    JOIN PLANO PL
+      ON PL.NR_PLANO  = S.NR_PLANO
+     AND PL.NR_SEQCTA = S.NR_SEQCTA
+
+    WHERE S.CD_SALDO = P.P_CD_SALDO
+      AND S.DT_SALDO = P.P_DT_SALDO_REF
+
+    GROUP BY
+        S.NR_PLANO,
+        S.NR_SEQCTA,
+        S.CD_EMPRESA,
+        NVL(S.CD_CCUSTO, 0)
+),
+
+KEYS_CC AS (
+    SELECT NR_PLANO, NR_SEQCTA, CD_EMPRESA, CD_CCUSTO FROM MOV_CC
+    UNION
+    SELECT NR_PLANO, NR_SEQCTA, CD_EMPRESA, CD_CCUSTO FROM SALDO_CC
+),
+
+BASE_CC AS (
+    SELECT
+        K.NR_PLANO,
+        K.NR_SEQCTA,
+        K.CD_EMPRESA,
+        K.CD_CCUSTO,
+
+        NVL(S.SALDO_INICIAL, 0) AS SALDO_INICIAL,
+        NVL(M.DEBITO, 0)        AS DEBITO,
+        NVL(M.CREDITO, 0)       AS CREDITO,
+
+        NVL(S.SALDO_INICIAL, 0)
+        + NVL(M.DEBITO, 0)
+        - NVL(M.CREDITO, 0) AS SALDO_FINAL
+
+    FROM KEYS_CC K
+
+    LEFT JOIN SALDO_CC S
+      ON S.NR_PLANO   = K.NR_PLANO
+     AND S.NR_SEQCTA  = K.NR_SEQCTA
+     AND S.CD_EMPRESA = K.CD_EMPRESA
+     AND S.CD_CCUSTO  = K.CD_CCUSTO
+
+    LEFT JOIN MOV_CC M
+      ON M.NR_PLANO   = K.NR_PLANO
+     AND M.NR_SEQCTA  = K.NR_SEQCTA
+     AND M.CD_EMPRESA = K.CD_EMPRESA
+     AND M.CD_CCUSTO  = K.CD_CCUSTO
+),
+
+BASE_CONTA_EMPRESA AS (
+    SELECT
+        B.NR_PLANO,
+        B.NR_SEQCTA,
+        B.CD_EMPRESA,
+
+        SUM(B.SALDO_INICIAL) AS SALDO_INICIAL,
+        SUM(B.DEBITO)        AS DEBITO,
+        SUM(B.CREDITO)       AS CREDITO,
+        SUM(B.SALDO_FINAL)   AS SALDO_FINAL
+
+    FROM BASE_CC B
+
+    GROUP BY
+        B.NR_PLANO,
+        B.NR_SEQCTA,
+        B.CD_EMPRESA
+),
+
+BASE_CONTABIL AS (
+    SELECT
+        P.NR_PLANO,
+        P.NR_SEQCTA,
+        P.CD_CONTA,
+        P.NR_REDUZIDO,
+        P.DS_CONTA,
+        P.TP_GRUPO,
+        P.TP_NATSALDO,
+        P.NIVEL,
+        B.CD_EMPRESA,
+        B.SALDO_INICIAL,
+        B.DEBITO,
+        B.CREDITO,
+        B.SALDO_FINAL
+
+    FROM BASE_CONTA_EMPRESA B
+
+    JOIN PLANO P
+      ON P.NR_PLANO  = B.NR_PLANO
+     AND P.NR_SEQCTA = B.NR_SEQCTA
+),
+
+LINHAS_ANALITICAS AS (
+    SELECT
+        CD_CONTA,
+        NR_REDUZIDO,
+        DS_CONTA,
+        TP_GRUPO,
+        TP_NATSALDO,
+        CD_EMPRESA,
+        SALDO_INICIAL,
+        DEBITO,
+        CREDITO,
+        SALDO_FINAL,
+        NIVEL
+    FROM BASE_CONTABIL
+    WHERE NIVEL = 19
+),
+
+LINHAS_SINTETICAS AS (
+    SELECT
+        PAI.CD_CONTA,
+        PAI.NR_REDUZIDO,
+        PAI.DS_CONTA,
+        PAI.TP_GRUPO,
+        PAI.TP_NATSALDO,
+
+        0 AS CD_EMPRESA,
+
+        SUM(FILHO.SALDO_INICIAL) AS SALDO_INICIAL,
+        SUM(FILHO.DEBITO)        AS DEBITO,
+        SUM(FILHO.CREDITO)       AS CREDITO,
+        SUM(FILHO.SALDO_FINAL)   AS SALDO_FINAL,
+
+        PAI.NIVEL
+
+    FROM PLANO PAI
+
+    JOIN BASE_CONTABIL FILHO
+      ON FILHO.NR_PLANO = PAI.NR_PLANO
+     AND (
+            FILHO.CD_CONTA = PAI.CD_CONTA
+         OR FILHO.CD_CONTA LIKE PAI.CD_CONTA || '.%'
+     )
+
+    WHERE PAI.NIVEL < 19
+
+    GROUP BY
+        PAI.CD_CONTA,
+        PAI.NR_REDUZIDO,
+        PAI.DS_CONTA,
+        PAI.TP_GRUPO,
+        PAI.TP_NATSALDO,
+        PAI.NIVEL
+)
+
+SELECT
+    CD_CONTA    AS CONTA,
+    NR_REDUZIDO AS REDUZIDO,
+    DS_CONTA    AS DESCRICAO,
+    TP_GRUPO,
+    TP_NATSALDO,
+    CD_EMPRESA  AS EMP,
+
+    ROUND(SALDO_INICIAL, 2) AS SALDO_INICIAL,
+    ROUND(DEBITO, 2)        AS DEBITO,
+    ROUND(CREDITO, 2)       AS CREDITO,
+    ROUND(SALDO_FINAL, 2)   AS SALDO_FINAL,
+
+    NIVEL
+
+FROM (
+    SELECT * FROM LINHAS_SINTETICAS
+    UNION ALL
+    SELECT * FROM LINHAS_ANALITICAS
+)
+
+ORDER BY
+    CD_CONTA,
+    CASE WHEN CD_EMPRESA = 0 THEN 0 ELSE 1 END,
+    CD_EMPRESA
+    """
+    
+
     return sql
 
 def sql_plano_contas(plano: int = 7):
@@ -651,6 +764,38 @@ def sql_db_frota_get_veiculos(veiculo: str = "ALL", campo: str = None) -> str:
         WHERE ativo_api = 1 and api_veiculo_id = {veiculo}
         """
         return sql
+    
+def sql_db_frota_get_telemetria_veiculo(id_veiculo: int, mes: int, ano: int) -> str:
+    "Funcao para criar o sql da consulta no banco para pegar dados da telemitria do veiculo"
+    "Arg: id_veiculo: _int_ numero do id do veiculo no banco de dados coluna(api_veciculo_id)"
+    "Arg: mes: _int_ numero do mes referente a consulta no banco de dados"
+    "Arg: ano: _int_ numero do ano referente a consulta no banco de dados"
+    
+    sql = f"""
+    SELECT 
+        data_ref,
+        ano,
+        mes,
+        vel_picos,
+        vel_distancia_km,
+        vel_maxima_kmh,
+        vel_tempo_seg,
+        vel_media_kmh,
+        par_qtd,
+        par_media_kmh,
+        par_total_seg,
+        par_descanso_seg,
+        tc_km_rodados,
+        tc_inicio_viagem,
+        tc_fim_viagem,
+        tc_hora_conducao_diaria_seg,
+        tc_hora_conducao_semanal_seg
+        
+    FROM frota_telemetria_diaria 
+    WHERE  api_veiculo_id = {id_veiculo} AND ano = {ano} AND mes = {mes}
+    """
+
+    return sql
     
     
         
