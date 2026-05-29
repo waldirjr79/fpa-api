@@ -19,18 +19,17 @@ def sql_dre_resultado(empresa: str, exercicio: int, dt_ini: str, dt_fim: str, gr
         WITH
         PARAMS AS (
             SELECT
-                {pool}   AS P_CD_POOL,
-                {empresa}   AS P_CD_EMPRESA,
-                {plano}   AS P_NR_PLANO,
-                {exercicio} AS P_NR_EXERCICIO,
-                1   AS P_CD_SALDO,
-                DATE '{dt_ini}' AS P_DT_INI,
-                DATE '{dt_fim}' AS P_DT_FIM_EXCL,      
+                {pool}            AS P_CD_POOL,
+                {empresa}         AS P_CD_EMPRESA,
+                {plano}           AS P_NR_PLANO,
+                {exercicio}       AS P_NR_EXERCICIO,
+                1                 AS P_CD_SALDO,
+                DATE '{dt_ini}'   AS P_DT_INI,
+                DATE '{dt_fim}'   AS P_DT_FIM_EXCL,      
                 DATE '2024-12-31' AS P_DT_SALDO_REF,    
-                '{grupos}' AS P_GRUPOS 
+                '{grupos}'        AS P_GRUPOS 
             FROM dual
         ),
-
 
         MOV_SEM AS (
             SELECT
@@ -42,13 +41,13 @@ def sql_dre_resultado(empresa: str, exercicio: int, dt_ini: str, dt_fim: str, gr
                 SUM(CASE WHEN I.TP_SINAL = 'C' THEN I.VL_LANCAMENTO ELSE 0 END) AS CREDITO
             FROM UBANDVEST.CTP_LCTOC C
             JOIN UBANDVEST.CTP_LCTOI I
-            ON I.CD_POOL       = C.CD_POOL
-            AND I.NR_EXERCICIO  = C.NR_EXERCICIO
-            AND I.NR_LANCAMENTO = C.NR_LANCAMENTO
+            ON I.CD_POOL         = C.CD_POOL
+            AND I.NR_EXERCICIO   = C.NR_EXERCICIO
+            AND I.NR_LANCAMENTO  = C.NR_LANCAMENTO
             JOIN PARAMS P
-            ON P.P_CD_POOL      = C.CD_POOL
+            ON P.P_CD_POOL       = C.CD_POOL
             AND P.P_NR_EXERCICIO = C.NR_EXERCICIO
-            WHERE C.CD_SALDO = (SELECT P_CD_SALDO FROM PARAMS)
+            WHERE C.CD_SALDO     = (SELECT P_CD_SALDO FROM PARAMS)
             AND C.TP_ORIGEM <> 2                     
             AND C.TP_SITUACAO = 4                
             AND C.DT_LANCAMENTO >= (SELECT P_DT_INI FROM PARAMS)
@@ -59,7 +58,6 @@ def sql_dre_resultado(empresa: str, exercicio: int, dt_ini: str, dt_fim: str, gr
                 I.NR_PLANO, I.NR_SEQCTA, I.CD_EMPRESA, I.CD_CCUSTO
         ),
 
-
         SALDO_INICIAL AS (
             SELECT
                 S.NR_PLANO,
@@ -69,16 +67,15 @@ def sql_dre_resultado(empresa: str, exercicio: int, dt_ini: str, dt_fim: str, gr
                 SUM(CASE WHEN S.TP_SINAL = 'D' THEN S.VL_SALDO ELSE -S.VL_SALDO END) AS SALDO_INICIAL
             FROM UBANDVEST.CTP_CTASALDO S
             JOIN PARAMS P
-            ON P.P_CD_POOL      = S.CD_POOL
-            AND P.P_CD_EMPRESA   = S.CD_EMPRESA
-            AND P.P_NR_EXERCICIO = S.NR_EXERCICIO
-            AND P.P_NR_PLANO     = S.NR_PLANO
-            WHERE S.CD_SALDO  = (SELECT P_CD_SALDO FROM PARAMS)
-            AND S.DT_SALDO  = (SELECT P_DT_SALDO_REF FROM PARAMS)
+                ON P.P_CD_POOL       = S.CD_POOL
+                AND P.P_CD_EMPRESA   = S.CD_EMPRESA
+                AND P.P_NR_EXERCICIO = S.NR_EXERCICIO
+                AND P.P_NR_PLANO     = S.NR_PLANO
+            WHERE S.CD_SALDO         = (SELECT P_CD_SALDO FROM PARAMS)
+                AND S.DT_SALDO       = (SELECT P_DT_SALDO_REF FROM PARAMS)
             GROUP BY
                 S.NR_PLANO, S.NR_SEQCTA, S.CD_EMPRESA, S.CD_CCUSTO
         ),
-
 
         KEYS AS (
             SELECT NR_PLANO, NR_SEQCTA, CD_EMPRESA, CD_CCUSTO FROM MOV_SEM
@@ -87,32 +84,35 @@ def sql_dre_resultado(empresa: str, exercicio: int, dt_ini: str, dt_fim: str, gr
         )
 
         SELECT
-            T.CD_CONTA    AS CONTA,
-            T.NR_REDUZIDO AS REDUZIDO,
-            T.DS_CONTA    AS DESCRICAO,
-            K.CD_EMPRESA  AS EMPRESA,
-            K.CD_CCUSTO   AS C_CUSTO,
+            T.CD_CONTA             AS CONTA,
+            T.NR_REDUZIDO          AS REDUZIDO,
+            T.DS_CONTA             AS DESCRICAO,
+            K.CD_EMPRESA           AS EMPRESA,
+            K.CD_CCUSTO            AS C_CUSTO,
             NVL(S.SALDO_INICIAL,0) AS SALDO_INICIAL,
             NVL(M.DEBITO,0)        AS DEBITO,
             NVL(M.CREDITO,0)       AS CREDITO,
             NVL(S.SALDO_INICIAL,0) + NVL(M.DEBITO,0) - NVL(M.CREDITO,0) AS SALDO_FINAL
         FROM KEYS K
         LEFT JOIN SALDO_INICIAL S
-        ON S.NR_PLANO   = K.NR_PLANO
-        AND S.NR_SEQCTA  = K.NR_SEQCTA
-        AND S.CD_EMPRESA = K.CD_EMPRESA
-        AND S.CD_CCUSTO  = K.CD_CCUSTO
+            ON S.NR_PLANO    = K.NR_PLANO
+            AND S.NR_SEQCTA  = K.NR_SEQCTA
+            AND S.CD_EMPRESA = K.CD_EMPRESA
+            AND S.CD_CCUSTO  = K.CD_CCUSTO
         LEFT JOIN MOV_SEM M
-        ON M.NR_PLANO   = K.NR_PLANO
-        AND M.NR_SEQCTA  = K.NR_SEQCTA
-        AND M.CD_EMPRESA = K.CD_EMPRESA
-        AND M.CD_CCUSTO  = K.CD_CCUSTO
+            ON M.NR_PLANO    = K.NR_PLANO
+            AND M.NR_SEQCTA  = K.NR_SEQCTA
+            AND M.CD_EMPRESA = K.CD_EMPRESA
+            AND M.CD_CCUSTO  = K.CD_CCUSTO
         JOIN UBANDVEST.CTP_PLANCTA T
-        ON T.NR_PLANO  = K.NR_PLANO
-        AND T.NR_SEQCTA = K.NR_SEQCTA
-        AND T.TP_GRUPO = 'R'
+            ON T.NR_PLANO    = K.NR_PLANO
+            AND T.NR_SEQCTA  = K.NR_SEQCTA
+            AND T.TP_GRUPO   = 'R'
         ORDER BY
-            T.CD_CONTA, T.NR_REDUZIDO, K.CD_EMPRESA, K.CD_CCUSTO
+            T.CD_CONTA, 
+            T.NR_REDUZIDO, 
+            K.CD_EMPRESA, 
+            K.CD_CCUSTO
         """
     return sql
 
@@ -797,6 +797,167 @@ def sql_db_frota_get_telemetria_veiculo(id_veiculo: int, mes: int, ano: int) -> 
 
     return sql
     
+def sql_telemtria_top_5(data_ini, data_fim, tipo: str = "TOP") -> str:
+    "Intervalo de datas para pesquisa, tipo TOP ou DOWN"
     
-        
+    sql = f"""
+    SELECT
+        ft.api_veiculo_id,
+        fv.placa,
+        fv.modelo,
+        ROUND(SUM(ft.tc_km_rodados), 2)                                  AS total_km_rodado,
+        SUM(CASE WHEN ft.tc_km_rodados > 0 THEN 1 ELSE 0 END)            AS dias_ativo,
+        ROUND(AVG(CASE WHEN ft.tc_km_rodados > 0 THEN ft.tc_km_rodados END), 2)
+                                                                         AS media_km_dias_ativos,
+        ROUND(MAX(ft.tc_km_rodados), 2)                                  AS maior_km_dia
+    FROM frota_telemetria_diaria as ft
+    LEFT JOIN frota_veiculo as fv ON ft.api_veiculo_id = fv.api_veiculo_id
+    WHERE ft.DATA_REF BETWEEN '{data_ini}' AND '{data_fim}'
+    GROUP BY ft.api_veiculo_id
+    ORDER BY total_km_rodado {'DESC' if tipo == 'TOP' else 'ASC'}
+    """
+    #LIMIT 5
+    return sql
+
+def total_km_rodado_periodo(data_ini, data_fim) -> str:
+    "Retorna o total de KM rodado no periodo selecionado"
+    sql = F"""
+    SELECT
+        ROUND(SUM(ft.tc_km_rodados), 2)                                  AS total_km_rodado,
+        SUM(CASE WHEN ft.tc_km_rodados > 0 THEN 1 ELSE 0 END)            AS dias_ativo,
+        ROUND(AVG(CASE WHEN ft.tc_km_rodados > 0 THEN ft.tc_km_rodados END), 2)
+                                                                         AS media_km_dias_ativos,
+        ROUND(MAX(ft.tc_km_rodados), 2)                                  AS maior_km_dia
+    FROM frota_telemetria_diaria as ft
+    LEFT JOIN frota_veiculo as fv ON ft.api_veiculo_id = fv.api_veiculo_id
+    WHERE ft.DATA_REF BETWEEN '{data_ini}' AND '{data_fim}'
+    GROUP BY ft.api_veiculo_id
+    """
+    
+def sql_dre_resultado_cmv(empresa: str, exercicio: int, dt_ini: str, dt_fim: str, grupos: str = 'R', pool: int = 7, plano: int = 7) -> str:
+    ###funcao monta o sql para analise do dre blodo do CMV
+    #
+    #empresa = empresa #"6, 7"
+    #grupos = grupos #'R'
+    #exercicio = exercicio
+    #dt_ini = dt_ini #'2025-12-1'
+    #dt_fim = dt_fim #'2025-12-31'
+    # o filtro 99 e para que seja filtrado toda as empresa
+    # ou colocar o cod da empresa ou a combinação de empresa 
+
+
+    if empresa != str(99) and pool != 1:
+        filtro = f"AND I.CD_EMPRESA IN ({empresa})"
+    else:
+        filtro = ""
+
+    sql = f"""
+        WITH
+        PARAMS AS (
+            SELECT
+                {pool}            AS P_CD_POOL,
+                {empresa}         AS P_CD_EMPRESA,
+                {plano}           AS P_NR_PLANO,
+                {exercicio}       AS P_NR_EXERCICIO,
+                1                 AS P_CD_SALDO,
+                DATE '{dt_ini}'   AS P_DT_INI,
+                DATE '{dt_fim}'   AS P_DT_FIM_EXCL,      
+                DATE '2024-12-31' AS P_DT_SALDO_REF,    
+                '{grupos}'        AS P_GRUPOS 
+            FROM dual
+        ),
+
+        MOV_SEM AS (
+            SELECT
+                I.NR_PLANO,
+                I.NR_SEQCTA,
+                I.CD_EMPRESA,
+                I.CD_CCUSTO,
+                SUM(CASE WHEN I.TP_SINAL = 'D' THEN I.VL_LANCAMENTO ELSE 0 END) AS DEBITO,
+                SUM(CASE WHEN I.TP_SINAL = 'C' THEN I.VL_LANCAMENTO ELSE 0 END) AS CREDITO
+            FROM UBANDVEST.CTP_LCTOC C
+            JOIN UBANDVEST.CTP_LCTOI I
+            ON I.CD_POOL         = C.CD_POOL
+            AND I.NR_EXERCICIO   = C.NR_EXERCICIO
+            AND I.NR_LANCAMENTO  = C.NR_LANCAMENTO
+            JOIN PARAMS P
+            ON P.P_CD_POOL       = C.CD_POOL
+            AND P.P_NR_EXERCICIO = C.NR_EXERCICIO
+            WHERE C.CD_SALDO     = (SELECT P_CD_SALDO FROM PARAMS)
+            AND C.TP_ORIGEM <> 2                     
+            AND C.TP_SITUACAO = 4                
+            AND C.DT_LANCAMENTO >= (SELECT P_DT_INI FROM PARAMS)
+            AND C.DT_LANCAMENTO <=  (SELECT P_DT_FIM_EXCL FROM PARAMS)
+            {filtro}
+            AND I.NR_PLANO   = (SELECT P_NR_PLANO FROM PARAMS)
+            GROUP BY
+                I.NR_PLANO, I.NR_SEQCTA, I.CD_EMPRESA, I.CD_CCUSTO
+        ),
+
+        SALDO_INICIAL AS (
+            SELECT
+                S.NR_PLANO,
+                S.NR_SEQCTA,
+                S.CD_EMPRESA,
+                S.CD_CCUSTO,
+                SUM(CASE WHEN S.TP_SINAL = 'D' THEN S.VL_SALDO ELSE -S.VL_SALDO END) AS SALDO_INICIAL
+            FROM UBANDVEST.CTP_CTASALDO S
+            JOIN PARAMS P
+                ON P.P_CD_POOL       = S.CD_POOL
+                AND P.P_CD_EMPRESA   = S.CD_EMPRESA
+                AND P.P_NR_EXERCICIO = S.NR_EXERCICIO
+                AND P.P_NR_PLANO     = S.NR_PLANO
+            WHERE S.CD_SALDO         = (SELECT P_CD_SALDO FROM PARAMS)
+                AND S.DT_SALDO       = (SELECT P_DT_SALDO_REF FROM PARAMS)
+            GROUP BY
+                S.NR_PLANO, S.NR_SEQCTA, S.CD_EMPRESA, S.CD_CCUSTO
+        ),
+
+        KEYS AS (
+            SELECT NR_PLANO, NR_SEQCTA, CD_EMPRESA, CD_CCUSTO FROM MOV_SEM
+            UNION
+            SELECT NR_PLANO, NR_SEQCTA, CD_EMPRESA, CD_CCUSTO FROM SALDO_INICIAL
+        )
+
+        SELECT
+            T.CD_CONTA             AS CONTA,
+            T.NR_REDUZIDO          AS REDUZIDO,
+            T.DS_CONTA             AS DESCRICAO,
+            K.CD_EMPRESA           AS EMPRESA,
+            K.CD_CCUSTO            AS C_CUSTO,
+            NVL(S.SALDO_INICIAL,0) AS SALDO_INICIAL,
+            NVL(M.DEBITO,0)        AS DEBITO,
+            NVL(M.CREDITO,0)       AS CREDITO,
+            NVL(S.SALDO_INICIAL,0) + NVL(M.DEBITO,0) - NVL(M.CREDITO,0) AS SALDO_FINAL
+        FROM KEYS K
+        LEFT JOIN SALDO_INICIAL S
+            ON S.NR_PLANO    = K.NR_PLANO
+            AND S.NR_SEQCTA  = K.NR_SEQCTA
+            AND S.CD_EMPRESA = K.CD_EMPRESA
+            AND S.CD_CCUSTO  = K.CD_CCUSTO
+        LEFT JOIN MOV_SEM M
+            ON M.NR_PLANO    = K.NR_PLANO
+            AND M.NR_SEQCTA  = K.NR_SEQCTA
+            AND M.CD_EMPRESA = K.CD_EMPRESA
+            AND M.CD_CCUSTO  = K.CD_CCUSTO
+        JOIN UBANDVEST.CTP_PLANCTA T
+            ON T.NR_PLANO    = K.NR_PLANO
+            AND T.NR_SEQCTA  = K.NR_SEQCTA
+            AND T.TP_GRUPO   = 'R'
+        WHERE
+            (
+                TRIM(T.CD_CONTA) = '4.1.01'
+                OR TRIM(T.CD_CONTA) LIKE '4.1.01.%'
+                OR TRIM(T.CD_CONTA) = '4.1.02'
+                OR TRIM(T.CD_CONTA) LIKE '4.1.02.%'
+            )
+
+        ORDER BY
+            T.CD_CONTA, 
+            T.NR_REDUZIDO, 
+            K.CD_EMPRESA, 
+            K.CD_CCUSTO
+    """
+
+    return sql     
     
