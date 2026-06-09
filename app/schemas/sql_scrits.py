@@ -833,7 +833,17 @@ def total_km_rodado_periodo(data_ini, data_fim) -> str:
     WHERE ft.DATA_REF BETWEEN '{data_ini}' AND '{data_fim}'
     GROUP BY ft.api_veiculo_id
     """
+
+def sql_telemetria_periodo(placa, dt_ini, dt_fim) -> str:
+    sql = f"""
+    select * from frota_telemetria_diaria fd
+    join frota_veiculo fv on fd.api_veiculo_id  = fv.api_veiculo_id 
+    where fv.placa  = '{placa}' 
+        and data_ref BETWEEN '{dt_ini}' and '{dt_fim}'
+    """
+    return sql
     
+
 def sql_dre_resultado_cmv(empresa: str, exercicio: int, dt_ini: str, dt_fim: str, grupos: str = 'R', pool: int = 7, plano: int = 7) -> str:
     ###funcao monta o sql para analise do dre blodo do CMV
     #

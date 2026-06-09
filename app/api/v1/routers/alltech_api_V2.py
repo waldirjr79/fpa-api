@@ -378,7 +378,7 @@ async def get_veiculos():
 
 @router.post("/acumulado_veiculo", response_model=ApiResponse)
 async def get_acumulado_veiculo(payload: VeiculoAcumuladoRequest):
-    print("payload", payload)
+    #print("payload", payload)
     try:
         return await alltech_api.get_acumulado_veiculo(
             veiculoid=payload.veiculoid,
