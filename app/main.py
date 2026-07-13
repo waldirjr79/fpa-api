@@ -7,6 +7,7 @@ from app.api.v1.routers.sql_frota import router as frota
 from app.api.v1.routers.alltech_api import router as alltechapi
 from app.api.v1.routers.alltech_api_V2 import router as alltech_apiv2
 from app.api.v1.routers.frota_db import router as db_frota
+from app.api.v1.routers.notas_arquivei import router as arquivei
 
 from sqlalchemy import text
 from sqlalchemy.orm import Session
@@ -24,6 +25,7 @@ app.include_router(frota)
 app.include_router(alltechapi)
 app.include_router(alltech_apiv2)
 app.include_router(db_frota)
+app.include_router(arquivei)
 
 
 @app.get("/status")

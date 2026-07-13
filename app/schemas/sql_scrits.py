@@ -843,7 +843,6 @@ def sql_telemetria_periodo(placa, dt_ini, dt_fim) -> str:
     """
     return sql
     
-
 def sql_dre_resultado_cmv(empresa: str, exercicio: int, dt_ini: str, dt_fim: str, grupos: str = 'R', pool: int = 7, plano: int = 7) -> str:
     ###funcao monta o sql para analise do dre blodo do CMV
     #
@@ -971,3 +970,18 @@ def sql_dre_resultado_cmv(empresa: str, exercicio: int, dt_ini: str, dt_fim: str
 
     return sql     
     
+
+
+def consultar_nfe_periodo(data_ini, data_fim) -> str:
+    sql = f"""
+    SELECT * FROM nfe_documentos WHERE DH_EMISSAO BETWEEN '{data_ini}' AND '{data_fim}'
+    """
+    
+    return sql
+
+def consultar_nfse_periodo(data_ini, data_fim) -> str:
+    sql = f"""
+    SELECT * FROM nfse_documentos WHERE DH_EMISSAO BETWEEN '{data_ini}' AND '{data_fim}'
+    """
+    
+    return sql
