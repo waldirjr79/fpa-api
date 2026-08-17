@@ -473,6 +473,16 @@ def sql_plano_contas(plano: int = 7):
     """
     return sql
 
+def sql_plano_contas_resultado(plano: int = 7) -> str:
+    sql = f"""
+        SELECT DS_CONTA, CD_CONTA, CD_NIVEL, NR_REDUZIDO, TP_GRUPO, TP_NATSALDO
+        FROM UBANDVEST.VR_CTP_PLANCTA vcp 
+        WHERE vcp.NR_PLANO = {plano}
+        AND vcp.TP_GRUPO = 'R'
+    """
+    return sql
+    
+
 def sql_despesas(
     empresa: str, 
     exercicio: int, 
@@ -970,18 +980,93 @@ def sql_dre_resultado_cmv(empresa: str, exercicio: int, dt_ini: str, dt_fim: str
 
     return sql     
     
-
-
 def consultar_nfe_periodo(data_ini, data_fim) -> str:
     sql = f"""
-    SELECT * FROM nfe_documentos WHERE DH_EMISSAO BETWEEN '{data_ini}' AND '{data_fim}'
+    SELECT * FROM nfe_documentos WHERE DATE(DH_EMISSAO) BETWEEN '{data_ini}' AND '{data_fim}'
     """
     
     return sql
 
 def consultar_nfse_periodo(data_ini, data_fim) -> str:
     sql = f"""
-    SELECT * FROM nfse_documentos WHERE DH_EMISSAO BETWEEN '{data_ini}' AND '{data_fim}'
+    SELECT * FROM nfse_documentos WHERE DATE(DATA_EMISSAO) BETWEEN '{data_ini}' AND '{data_fim}'
     """
     
     return sql
+
+def consulta_lancamento_nota_financeiro_sge(cnpj: str, numero_nota: int) -> str:
+    """
+    Funcao monta o sql para conulta no banco de dados delta
+    args:
+        cnpj: str
+        numero_nota: int
+    """
+    
+    sql = f"""
+        SELECT
+        G.CD_FILIAL,
+        G.CD_FORNECEDOR,
+        F.DN_RAZAO AS FORNECEDOR,
+        F.DN_FANTASIA,
+        F.CD_CGCCPF AS CNPJ_CPF,
+        G.NR_NOTA_FISCAL,
+        G.CD_SERIE_NF,
+        G.CD_TP_TITULO,
+        G.NR_TITULO,
+        G.CD_SERIE AS PARCELA,
+        G.DT_EMISSAO,
+        G.DT_VENCIMENTO,
+        G.VL_ORIG_TITULO,
+        G.VL_TITULO,
+        G.VL_PAGO
+    FROM [softdata].[dbo].[GE054] AS G
+    INNER JOIN [DELTA].[dbo].[vx_fornecedores] AS F
+        ON F.CD_FILIAL = G.CD_FILIAL
+    AND F.CD_FORNECEDOR = G.CD_FORNECEDOR
+    WHERE G.NR_NOTA_FISCAL = {numero_nota}
+    AND REPLACE(
+            REPLACE(
+            REPLACE(
+                REPLACE(CAST(F.CD_CGCCPF AS VARCHAR(30)), '.', ''),
+            '/', ''),
+            '-', ''),
+        ' ', '') = '{cnpj}';
+    """
+    
+    return sql
+    
+def consulta_lancamento_nota_financeiro_totvs(cnpj: str, numero_nota: int) -> str:
+    "Consulta no oracle/totvs se existe registro da nota no financeiro"
+    sql = f"""
+    SELECT DISTINCT
+        F.CD_EMPRESA,
+        F.CD_PESSOA AS CD_FORNECEDOR,
+        P.NM_PESSOA AS RAZAO_SOCIAL,
+        TRIM(PJ.NR_CNPJ) AS CNPJ,
+
+        F.NR_NF,
+        F.CD_SERIE,
+        F.DT_EMISSAO,
+
+        F.CD_EMPFAT,
+        F.NR_FATURA,
+        F.DT_FATURA
+
+    FROM UBANDVEST.V_FIS_ITEMIMP F
+
+    INNER JOIN UBANDVEST.PES_PESSOA P
+        ON P.CD_PESSOA = F.CD_PESSOA
+
+    INNER JOIN UBANDVEST.PES_PESJURIDICA PJ
+        ON PJ.CD_PESSOA = F.CD_PESSOA
+
+    WHERE F.CD_EMPRESA IN (1,2,3,4,5,6,7,8)
+    AND F.NR_NF = {numero_nota}
+    AND TRIM(PJ.NR_CNPJ) = '{cnpj}'
+
+    ORDER BY F.CD_EMPRESA,
+            F.NR_FATURA
+    """
+        
+    return sql
+    

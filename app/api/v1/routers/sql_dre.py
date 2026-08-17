@@ -9,7 +9,8 @@ from app.schemas.sql_scrits import (
     sql_dre_resultado, 
     sql_plano_contas,
     sql_balanco_cts,
-    sql_dre_resultado_cmv
+    sql_dre_resultado_cmv,
+    sql_plano_contas_resultado
 )
 
 router = APIRouter(prefix="/v1/sql", tags=["DRE"])
@@ -86,6 +87,25 @@ async def dados_dre(payload: dict, db: Session = Depends(get_db)):
         )
 
         stmt = text(sql)
+        res = db.execute(stmt)
+        rows = [dict(r) for r in res.mappings().all()]
+        return rows
+    
+    try:
+        rows = await anyio.to_thread.run_sync(_run_sync)
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=f"Falha ao executar SQL: {type(e).__name__}") from e
+
+    return SQLRunResponse(rowcount=len(rows), rows=rows)
+
+@router.post("/plano_cts_resultado", response_model=SQLRunResponse)
+async def dados_dre(payload: dict, db: Session = Depends(get_db)):
+    def _run_sync():
+
+        sql = sql_plano_contas_resultado(plano=payload.get('plano', {}))
+        
+        stmt = text(sql)
+
         res = db.execute(stmt)
         rows = [dict(r) for r in res.mappings().all()]
         return rows

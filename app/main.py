@@ -8,6 +8,8 @@ from app.api.v1.routers.alltech_api import router as alltechapi
 from app.api.v1.routers.alltech_api_V2 import router as alltech_apiv2
 from app.api.v1.routers.frota_db import router as db_frota
 from app.api.v1.routers.notas_arquivei import router as arquivei
+from app.api.v1.routers.sql_delta_financeiro import router as sge_financeiro
+from app.api.v1.routers.sql_moda_financeiro import router as totvs_financeiro
 
 from sqlalchemy import text
 from sqlalchemy.orm import Session
@@ -26,6 +28,8 @@ app.include_router(alltechapi)
 app.include_router(alltech_apiv2)
 app.include_router(db_frota)
 app.include_router(arquivei)
+app.include_router(sge_financeiro)
+app.include_router(totvs_financeiro)
 
 
 @app.get("/status")

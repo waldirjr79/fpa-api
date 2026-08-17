@@ -7,6 +7,8 @@ from dotenv import load_dotenv, find_dotenv
 
 load_dotenv(find_dotenv())
 
+
+###Banco TOTVS MODA ORACLE
 oracledb.init_oracle_client(lib_dir="/opt/oracle/instantclient_21_13")
 
 DB_USER = os.getenv("DB_USER")
