@@ -1,6 +1,6 @@
 import logging
 
-from fastapi import APIRouter, Body, HTTPException, Depends
+from fastapi import APIRouter, Body, HTTPException, Depends, Query
 from app.componentes.arquivei import NotasArquivei
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
@@ -13,10 +13,11 @@ logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/v1/notas", tags=["arquivei"])
 
+GET_NOTAS = NotasArquivei()
+
 @router.get('/notas_periodo')
 def get_notas_periodo(payload: dict):
-    get_notas = NotasArquivei()
-    notas = get_notas.get_dados(
+    notas = GET_NOTAS.get_dados(
         data_ini=payload['data_ini'],
         data_fim=payload['data_fim'],
     )
@@ -25,6 +26,41 @@ def get_notas_periodo(payload: dict):
         return notas['data']
     else:
         return notas['message']
+    
+@router.get('/nf_eventos')
+def get_notas_periodo(
+    event_types: list[int] = Query(default=[110111]),
+    limit: int = 5,
+    cursor: int | str = 0
+):
+    return GET_NOTAS.get_events(
+        event_types=event_types,
+        limit=limit,
+        cursor=cursor
+    )
+
+@router.get("/nfse_raw")
+def get_nfse_raw(
+    data_ini: str,
+    data_fim: str,
+    limit: int = Query(default=5, ge=1, le=50),
+    cursor: str = "0"
+):
+    """
+    Consulta NFS-e diretamente na Arquivei/Qive.
+
+    Endpoint temporário/investigativo para analisar
+    a estrutura real das NFS-e e identificar como
+    cancelamentos são representados.
+    """
+
+    return GET_NOTAS.get_nfse_raw(
+        data_ini=data_ini,
+        data_fim=data_fim,
+        limit=limit,
+        cursor=cursor
+    )
+
 
 @router.get("/notasse_periodo")
 def get_notas_periodo(payload: dict = Body(...)):
@@ -107,3 +143,4 @@ def get_notas_nfe_db(payload: dict, db: Session = Depends(get_db_my)):
             status_code=500,
             detail=f"Erro inesperado: {type(e).__name__} - {str(e)}"
         ) from e
+

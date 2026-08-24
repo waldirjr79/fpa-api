@@ -482,7 +482,6 @@ def sql_plano_contas_resultado(plano: int = 7) -> str:
     """
     return sql
     
-
 def sql_despesas(
     empresa: str, 
     exercicio: int, 
@@ -1018,7 +1017,8 @@ def consulta_lancamento_nota_financeiro_sge(cnpj: str, numero_nota: int) -> str:
         G.DT_VENCIMENTO,
         G.VL_ORIG_TITULO,
         G.VL_TITULO,
-        G.VL_PAGO
+        G.VL_PAGO,
+        G.RECNUM 
     FROM [softdata].[dbo].[GE054] AS G
     INNER JOIN [DELTA].[dbo].[vx_fornecedores] AS F
         ON F.CD_FILIAL = G.CD_FILIAL

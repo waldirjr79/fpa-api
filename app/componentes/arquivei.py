@@ -1,6 +1,10 @@
 import httpx
 import time
+from urllib.parse import urlparse, parse_qs
+import os
+from dotenv import find_dotenv, load_dotenv
 
+load_dotenv(find_dotenv())
 
 class NotasArquivei:
     """
@@ -10,10 +14,11 @@ class NotasArquivei:
     
     def __init__(self):
 
-        self.X_API_ID       = "8412d049be133c007c5f82f7d0a3efe8c65d265e"
-        self.X_API_KEY      = "a3d93c7f7b77cb5c4151c074d758a767e9d21bdf"
+        self.X_API_ID       = "8412d049be133c007c5f82f7d0a3efe8c65d265e"#os.getenv("X_API_ID")#"8412d049be133c007c5f82f7d0a3efe8c65d265e"
+        self.X_API_KEY      = "a3d93c7f7b77cb5c4151c074d758a767e9d21bdf"#os.getenv("X_API_KEY")#"a3d93c7f7b77cb5c4151c074d758a767e9d21bdf"
         self.url_principal  = "https://api.arquivei.com.br/v1/nfe/received"
         self.urls_nfse      = "https://api.arquivei.com.br/v1/nfse/received" 
+        self.url_events     = "https://api.arquivei.com.br/v1/events/nfe"
         
     def get_dados(self, data_ini, data_fim):
         """
@@ -188,3 +193,117 @@ class NotasArquivei:
             "status": "OK",
             "data": todas_notas
         }
+        
+    def get_events(self, event_types: list[int] | None = None, limit: int = 5, cursor: int = 0):
+        
+        if event_types is None:
+            event_types = [110111]
+        
+        headers = {
+            "X-API-ID": self.X_API_ID,
+            "X-API-KEY": self.X_API_KEY,
+            "Content-Type": "application/json"
+        }
+        
+        params = []
+        for event_type in event_types:
+            params.append(("type[]", str(event_type)))
+        params += [
+            ("limit", str(limit)),
+            ("cursor", str(cursor))
+        ]
+        
+        with httpx.Client(timeout=60) as session:
+            response = session.get(
+                self.url_events,
+                headers=headers,
+                params=params
+            )
+            
+        response.raise_for_status()
+        
+        resultado = response.json()
+        
+        eventos = []
+        
+        for evento in resultado.get("data", []):
+            eventos.append({
+                "access_key": evento.get("access_key"),
+                "type": evento.get("type"),
+                "xml": evento.get("xml")  
+            })
+    
+        page = resultado.get("page") or {}
+
+        return {
+            "events": eventos,
+            "count": resultado.get("count", len(eventos)),
+            "next_cursor": self._extract_cursor(page.get("next")),
+            "previous_cursor": self._extract_cursor(page.get("previous"))
+        }
+        
+    def get_nfse_raw(
+        self,
+        data_ini: str,
+        data_fim: str,
+        limit: int = 5,
+        cursor: str | int = 0
+    ):
+        """
+        Consulta NFS-e e retorna a resposta bruta da Qive/Arquivei.
+        Usado para investigar estrutura, status e cancelamento.
+        """
+
+        headers = {
+            "X-API-ID": self.X_API_ID,
+            "X-API-KEY": self.X_API_KEY,
+            "Content-Type": "application/json"
+        }
+
+        params = {
+            "created_at[from]": data_ini,
+            "created_at[to]": data_fim,
+            "limit": limit,
+            "cursor": cursor
+        }
+
+        with httpx.Client(timeout=60) as session:
+
+            response = session.get(
+                self.urls_nfse,
+                headers=headers,
+                params=params
+            )
+
+            response.raise_for_status()
+
+        return response.json()
+        
+    def _extract_cursor(self, url: str | None):
+        if not url:
+            return None
+
+        query = parse_qs(urlparse(url).query)
+
+        return query.get("cursor", [None])[0]
+    
+if __name__ == "__main__":
+
+    arquivei = NotasArquivei()
+
+    resultado = arquivei.get_nfse_raw(
+        data_ini="2026-08-01",
+        data_fim="2026-08-24",
+        limit=3,
+        cursor=0
+    )
+
+    import json
+
+    print(
+        json.dumps(
+            resultado,
+            indent=2,
+            ensure_ascii=False
+        )
+    )
