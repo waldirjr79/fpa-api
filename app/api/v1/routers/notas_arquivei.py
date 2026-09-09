@@ -61,7 +61,6 @@ def get_nfse_raw(
         cursor=cursor
     )
 
-
 @router.get("/notasse_periodo")
 def get_notas_periodo(payload: dict = Body(...)):
     get_notas = NotasArquivei()
