@@ -6,7 +6,7 @@ from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 from app.schemas.sql_runner import SQLRunResponse
-from app.schemas.sql_scrits import consultar_nfe_periodo, consultar_nfse_periodo
+from app.schemas.sql_scrits import consultar_nfe_periodo, consultar_nfse_periodo, consultar_notas_afiliados_shopee
 from app.db.session import get_db_my
 
 logger = logging.getLogger(__name__)
@@ -60,6 +60,11 @@ def get_nfse_raw(
         limit=limit,
         cursor=cursor
     )
+    
+@router.post("/pdf_nfse")
+def pdf_nfse(payload: dict):
+    "Rertorno do pdf da nota pelo id do arquivei"
+    return GET_NOTAS.pdf_nfse(payload['id_nfse'])
 
 @router.get("/notasse_periodo")
 def get_notas_periodo(payload: dict = Body(...)):
@@ -130,16 +135,51 @@ def get_notas_nfe_db(payload: dict, db: Session = Depends(get_db_my)):
         ) from e
 
     except SQLAlchemyError as e:
-        logger.exception("Erro SQL no endpoint /veiculos_db")
+        logger.exception("Erro SQL no endpoint /nfse_db")
         raise HTTPException(
             status_code=500,
             detail=f"Falha ao executar SQL: {type(e).__name__} - {str(e)}"
         ) from e
 
     except Exception as e:
-        logger.exception("Erro inesperado no endpoint /veiculos_db")
+        logger.exception("Erro inesperado no endpoint /nfse_db")
         raise HTTPException(
             status_code=500,
             detail=f"Erro inesperado: {type(e).__name__} - {str(e)}"
         ) from e
+
+@router.post("/nfse_afiliados_shopee", response_model=SQLRunResponse)
+def get_notas_afiliados_shopee(payload: dict, db: Session = Depends(get_db_my)):
+    try:
+        sql = consultar_notas_afiliados_shopee(
+            payload['data_consulta'], 
+            payload['cod_servicos'], 
+            payload['cnpj_excluidos']
+        )
+        stmt = text(sql)
+        res = db.execute(stmt)
+        rows = [dict(r) for r in res.mappings().all()]
+
+        return SQLRunResponse(rowcount=len(rows), rows=rows)    
+    
+    except KeyError as e:
+        raise HTTPException(
+            status_code=422,
+            detail=f"Campo obrigatório ausente no payload: {str(e)}"
+        ) from e
+
+    except SQLAlchemyError as e:
+        logger.exception("Erro SQL no endpoint /nfse_afiliados_shopee")
+        raise HTTPException(
+            status_code=500,
+            detail=f"Falha ao executar SQL: {type(e).__name__} - {str(e)}"
+        ) from e
+
+    except Exception as e:
+        logger.exception("Erro inesperado no endpoint /nfse_afiliados_shopee")
+        raise HTTPException(
+            status_code=500,
+            detail=f"Erro inesperado: {type(e).__name__} - {str(e)}"
+        ) from e
+ 
 

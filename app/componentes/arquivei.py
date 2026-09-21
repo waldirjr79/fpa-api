@@ -19,6 +19,7 @@ class NotasArquivei:
         self.url_principal  = "https://api.arquivei.com.br/v1/nfe/received"
         self.urls_nfse      = "https://api.arquivei.com.br/v1/nfse/received" 
         self.url_events     = "https://api.arquivei.com.br/v1/events/nfe"
+        self.url_pdf_nfse   = "https://api.arquivei.com.br/v1/nfse/danfse"
         
     def get_dados(self, data_ini, data_fim):
         """
@@ -287,23 +288,61 @@ class NotasArquivei:
 
         return query.get("cursor", [None])[0]
     
+    def pdf_nfse(self, id_nfse):
+        "Busca o pdf da NFSE e retona base664"
+        
+        headers = {
+            "X-API-ID": self.X_API_ID,
+            "X-API-KEY": self.X_API_KEY,
+            "Accept": "application/json",
+        }
+        
+        with httpx.Client(timeout=60) as session:
+            try:
+                response = session.get(
+                    self.url_pdf_nfse,
+                    headers=headers,
+                    params={"id": id_nfse}
+                )
+                
+                response.raise_for_status()
+                
+                
+                if response.content:
+                    return response.content
+                    
+                else:
+                    return {
+                        "status": "ERRO",
+                        "message": "Retorno sem PDF"
+                    }
+                
+            
+            except httpx.HTTPStatusError as exc:
+                print(f"Erro de status da API: {exc.response.status_code}")
+                print(f"Detalhes do erro: {exc.response.text}")
+                return {
+                    "status": "ERRO",
+                    "message": exc.response.text
+                }
+            except httpx.RequestError as exc:
+                print(f"Erro de rede ou conexão ao tentar acessar {exc.request.url}")
+                return {
+                    "status": "ERRO",
+                    "message": exc.request.url
+                }
+            except Exception as exc:
+                print(f"Ocorreu erro inesperado: {exc}")
+                return {
+                    "status": "ERRO",
+                    "message": exc
+                }
+
+
+    
 if __name__ == "__main__":
 
     arquivei = NotasArquivei()
 
-    resultado = arquivei.get_nfse_raw(
-        data_ini="2026-08-01",
-        data_fim="2026-08-24",
-        limit=3,
-        cursor=0
-    )
-
-    import json
-
-    print(
-        json.dumps(
-            resultado,
-            indent=2,
-            ensure_ascii=False
-        )
-    )
+    resultado = arquivei.pdf_nfse("274f4280309eb9942d82aa2f61af5e74fb22573c")
+    print(resultado)

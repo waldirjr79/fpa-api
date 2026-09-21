@@ -2236,3 +2236,23 @@ def consulta_valores_cpv_bf() -> str:
         ORDER BY
             S.ID_SOLICITACAO;
     """
+
+def consultar_notas_afiliados_shopee(data_consulta, cod_servicos, cnpj_excluidos):
+    lista_servico_formatado = ", ".join(str(item) for item in cod_servicos)
+    lista_cnpj_excluidos_formatado = ", ".join(item for item in cnpj_excluidos)
+    
+    return f"""
+        select 
+        nd.identificador_nfse,
+        nd.numero_nfse,
+        date(nd.data_emissao),
+        nd.cnpj_tomador,
+        nd.nome_prestador,
+        nd.descricao_servico
+    from nfse_documentos nd 
+    where  nd.cnpj_tomador = 79124079000465 and nd.item_lista_servico in ({lista_servico_formatado}) 
+    and  date(nd.data_emissao) = '{data_consulta}'
+    and nd.cnpj_prestador not in ({lista_cnpj_excluidos_formatado})
+    ORDER by data_emissao 
+    """
+    
