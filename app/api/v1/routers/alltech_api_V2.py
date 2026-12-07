@@ -345,7 +345,6 @@ class AlltechAPI:
 # instância única do serviço no módulo
 alltech_api = AlltechAPI()
 
-
 @router.get("/token", response_model=TokenResponse)
 async def get_token():
     try:
@@ -360,7 +359,6 @@ async def get_token():
             }
         )
 
-
 @router.post("/veiculos", response_model=ApiResponse)
 async def get_veiculos():
     try:
@@ -374,7 +372,6 @@ async def get_veiculos():
                 "mensagem": str(exc)
             }
         )
-
 
 @router.post("/acumulado_veiculo", response_model=ApiResponse)
 async def get_acumulado_veiculo(payload: VeiculoAcumuladoRequest):

@@ -44,7 +44,9 @@ def get_nfse_raw(
     data_ini: str,
     data_fim: str,
     limit: int = Query(default=5, ge=1, le=50),
-    cursor: str = "0"
+    cursor: str = "0",
+    id_nfse: str | None = None,
+    xml_format: str | None = None,
 ):
     """
     Consulta NFS-e diretamente na Arquivei/Qive.
@@ -58,7 +60,9 @@ def get_nfse_raw(
         data_ini=data_ini,
         data_fim=data_fim,
         limit=limit,
-        cursor=cursor
+        cursor=cursor,
+        id_nfse=id_nfse,
+        xml_format=xml_format,
     )
     
 @router.post("/pdf_nfse")

@@ -12,7 +12,8 @@ from app.schemas.sql_scrits import (
     sql_dre_resultado_cmv,
     sql_plano_contas_resultado,
     consulta_estrutura_dre,
-    consulta_estrutura_dre_linhas
+    consulta_estrutura_dre_linhas,
+    consulta_calculo_irpj_filiais
 )
 
 router = APIRouter(prefix="/v1/sql", tags=["DRE"])
@@ -157,3 +158,11 @@ async def dados_dre(payload: dict, db: Session = Depends(get_db_my)):
         raise HTTPException(status_code=400, detail=f"Falha ao executar SQL: {type(e).__name__}") from e
 
     return SQLRunResponse(rowcount=len(rows), rows=rows)
+
+
+@router.post("/calculo_irpj", response_description=SQLRunResponse)
+async def calculo_irpj(payload: dict, db: Session = Depends(get_db)):
+    def _run_sync():
+        sql = consulta_calculo_irpj_filiais(
+            pool = payload.get('pool', {})
+        )

@@ -248,38 +248,52 @@ class NotasArquivei:
         data_ini: str,
         data_fim: str,
         limit: int = 5,
-        cursor: str | int = 0
+        cursor: str | int = 0,
+        *,
+        id_nfse: str | None = None,
+        xml_format: str | None = None,
     ):
-        """
-        Consulta NFS-e e retorna a resposta bruta da Qive/Arquivei.
-        Usado para investigar estrutura, status e cancelamento.
-        """
-
+        """Consulta NFS-e e retorna a resposta bruta da Qive."""
         headers = {
             "X-API-ID": self.X_API_ID,
             "X-API-KEY": self.X_API_KEY,
-            "Content-Type": "application/json"
+            "Accept": "application/json",
         }
 
         params = {
             "created_at[from]": data_ini,
             "created_at[to]": data_fim,
             "limit": limit,
-            "cursor": cursor
+            "cursor": cursor,
         }
 
-        with httpx.Client(timeout=60) as session:
+        if id_nfse:
+            params["id[]"] = id_nfse
 
+        if xml_format:
+            params["xml_format"] = xml_format
+
+        with httpx.Client(timeout=60) as session:
             response = session.get(
                 self.urls_nfse,
                 headers=headers,
-                params=params
+                params=params,
             )
+            
+            query_qive = response.request.url.params
 
+            print(
+                "[Qive nfse_raw] "
+                f"id[]={query_qive.get_list('id[]')} "
+                f"xml_format={query_qive.get('xml_format')!r} "
+                f"status={response.status_code}",
+                flush=True,
+            )
+            
+            
             response.raise_for_status()
-
-        return response.json()
-        
+            return response.json()
+            
     def _extract_cursor(self, url: str | None):
         if not url:
             return None

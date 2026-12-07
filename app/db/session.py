@@ -67,6 +67,40 @@ def get_db_sql_server():
     finally:
         db.close()
 
+def get_db():
+    db = SessionLocal()
+    try:
+        yield db
+    finally:
+        db.close()
+
+##Sql server (SGE/softdata)        
+DB_HOST_SQL  = os.getenv("DB_HOST_SQL")
+DB_USER_SQL  = os.getenv("DB_USER_SQL")
+DB_PASS_SQL  = os.getenv("DB_PASS_SQL") 
+DB_BANCO_SQL_SOFTDATA = os.getenv("DB_BANCO_SQL_SOFTDATA")
+ 
+engine_sql_softdata = create_engine(
+    f"mssql+pymssql://{DB_USER_SQL}:{quote_plus(DB_PASS_SQL)}@{DB_HOST_SQL}:1433/{DB_BANCO_SQL_SOFTDATA}",
+    connect_args={
+        "tds_version": "7.0",
+        "login_timeout": 10,
+        "timeout": 30,
+    },
+    pool_pre_ping=True,
+)
+
+SessionLocaoSQLSERVERSOFT = sessionmaker(bind=engine_sql_softdata, autocommit=False, autoflush=False)
+
+def get_db_sql_server_softdata():
+    db = SessionLocaoSQLSERVERSOFT()
+    try: 
+        yield db
+    finally:
+        db.close()
+
+
+
 ###Mysql na nuvem
 DB_USER_MY_CLOUD = os.getenv("DB_USER_MY_CLOUD")
 DB_PASS_MY_CLOUD = os.getenv("DB_PASS_MY_CLOUD") 

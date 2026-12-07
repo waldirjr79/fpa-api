@@ -197,7 +197,7 @@ FROM KEYS K
 LEFT JOIN SALDO_INICIAL S ON S.NR_PLANO = K.NR_PLANO AND S.NR_SEQCTA = K.NR_SEQCTA AND S.CD_EMPRESA = K.CD_EMPRESA AND S.CD_CCUSTO = K.CD_CCUSTO
 LEFT JOIN MOV_SEM M ON M.NR_PLANO = K.NR_PLANO AND M.NR_SEQCTA = K.NR_SEQCTA AND M.CD_EMPRESA = K.CD_EMPRESA AND M.CD_CCUSTO = K.CD_CCUSTO
 JOIN UBANDVEST.CTP_PLANCTA T ON T.NR_PLANO = K.NR_PLANO AND T.NR_SEQCTA = K.NR_SEQCTA
-WHERE T.TP_GRUPO IN ('A', 'P')
+WHERE T.TP_GRUPO IN ('A', 'P', 'R')
 ORDER BY T.CD_CONTA, K.CD_EMPRESA
 """
     sql = f"""
@@ -227,7 +227,7 @@ PLANO AS (
     FROM UBANDVEST.VR_CTP_PLANCTA T
     JOIN PARAMS P
       ON P.P_NR_PLANO = T.NR_PLANO
-    WHERE T.TP_GRUPO IN ('A', 'P')
+    WHERE T.TP_GRUPO IN ('A', 'P', 'R')
 ),
 
 MOV_CC AS (
@@ -2244,10 +2244,23 @@ def consultar_notas_afiliados_shopee(data_consulta, cod_servicos, cnpj_excluidos
     return f"""
         select 
         nd.identificador_nfse,
+        nd.codigo_verificacao,
         nd.numero_nfse,
-        date(nd.data_emissao),
+        date(nd.data_emissao) as data_emissao,
         nd.cnpj_tomador,
         nd.nome_prestador,
+        nd.cnpj_prestador,
+        nd.valor_servicos,
+        nd.valor_base_calculo,
+        nd.aliquota_iss,
+        nd.valor_iss,
+        nd.iss_retido,
+        nd.valor_pis,
+        nd.valor_cofins,
+        nd.valor_inss,
+        nd.valor_ir,
+        nd.valor_csll,
+        nd.valor_liquido_nfse,
         nd.descricao_servico
     from nfse_documentos nd 
     where  nd.cnpj_tomador = 79124079000465 and nd.item_lista_servico in ({lista_servico_formatado}) 
@@ -2256,3 +2269,8 @@ def consultar_notas_afiliados_shopee(data_consulta, cod_servicos, cnpj_excluidos
     ORDER by data_emissao 
     """
     
+def consulta_calculo_irpj_filiais(dt_ini: str, dt_fim: str, pool: int = 7, plano: int = 7):
+    return """
+    SELECT 
+
+"""

@@ -129,7 +129,10 @@ def dados_sge_nota_financeiro_lote(
             )
         ) from e
 
-@router.post("/sge_nota_financeiro", response_model=SQLRunResponse)
+@router.post(
+    "/sge_nota_financeiro", 
+    response_model=SQLRunResponse
+)
 async def dados_dre(payload: dict, db: Session = Depends(get_db_sql_server)):
     def _run_sync():
         sql = consulta_lancamento_nota_financeiro_sge(
